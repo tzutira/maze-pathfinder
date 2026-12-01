@@ -47,7 +47,10 @@ endif()
 # ---------------------------------------------------------------------------
 add_library(maze_core STATIC
     src/version.cpp
-    # Участник 1: src/maze.cpp, src/maze_generator.cpp, src/dfs_tree.cpp
+    # Участник 1
+    src/maze.cpp
+    src/maze_generator.cpp
+    src/dfs_tree.cpp
     # Участник 2: src/bfs_solver.cpp, src/astar_solver.cpp
     # Участник 3: src/kruskal_tree.cpp, src/metrics.cpp
 )
@@ -71,6 +74,10 @@ enable_testing()
 add_executable(maze_tests
     tests/test_main.cpp
     tests/test_smoke.cpp
+    # Участник 1
+    tests/test_maze.cpp
+    tests/test_generator.cpp
+    tests/test_dfs.cpp
     # Т-01…Т-07 и тесты метрик добавлять сюда
 )
 target_link_libraries(maze_tests PRIVATE maze_core)
