@@ -92,3 +92,9 @@ target_compile_options(maze_tests PRIVATE ${MAZE_WARNINGS})
 add_test(NAME maze_tests COMMAND maze_tests)
 
 # Правила установки (install) и упаковку добавим на финальном этапе.
+
+# Участник 2 — интеграционные проверки консольного приложения
+foreach(case IN ITEMS replay invalid)
+    add_test(NAME cli_${case} COMMAND "${CMAKE_COMMAND}"
+        "-DMAZE=$<TARGET_FILE:maze>" "-DCASE=${case}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.cmake")
+endforeach()
