@@ -10,6 +10,7 @@ CMakeCache.txt
 CMakeFiles/
 CMakeUserPresets.json
 CTestTestfile.cmake
+cmake_install.cmake
 Testing/
 
 # Результаты компиляции
@@ -18,16 +19,31 @@ Testing/
 *.exe
 *.lib
 *.a
+*.so
+*.dylib
+*.dll
 *.pdb
 *.ilk
+*.dSYM/
 
-# Настройки редакторов и IDE
+# Настройки редакторов и временные файлы
 .vs/
 .vscode/
 .idea/
 *.user
 *.suo
+*.swp
+*.swo
+~$*
 
 # Системный мусор
 .DS_Store
 Thumbs.db
+
+# Личные заметки участника (не для общего репозитория)
+PROJECT.md
+
+# Локальные пароли и ключи
+.env
+.env.*
+!.env.example
