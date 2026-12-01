@@ -2,6 +2,7 @@
 #include "maze/maze.h"
 #include <algorithm>
 #include <stdexcept>
+#include <vector>
 
 namespace maze::detail {
 inline void validate(const Maze& maze, Cell start, Cell goal) {
