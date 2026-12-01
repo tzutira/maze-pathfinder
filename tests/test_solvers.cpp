@@ -31,8 +31,39 @@ TEST_CASE("Both solvers choose the shortest open route") {
     }
 }
 
+
+TEST_CASE("T-02: both solvers choose one step over five") {
+    Maze maze(3, 2);
+    Path ring{{0,0}, {1,0}, {2,0}, {2,1}, {1,1}, {0,1}, {0,0}};
+    for (std::size_t i = 1; i < ring.size(); ++i) maze.openPassage(ring[i-1], ring[i]);
+    // В спецификации цель (строка 1, столбец 0).
+    const Cell goal{0, 1};
+    Path direct{ring[0], goal};
+    CHECK(BfsSolver().solve(maze, ring[0], goal) == direct);
+    CHECK(AStarSolver().solve(maze, ring[0], goal) == direct);
+}
+
+TEST_CASE("T-03: DFS routes use open passages and agree in length") {
+    DfsTree tree;
+    for (auto seed : {0, 1, 42}) {
+        auto grid = MazeGenerator(tree).generate(10, 8, seed);
+        Cell start{0,0}, goal{9,7};
+        auto bfs = BfsSolver().solve(grid, start, goal);
+        auto astar = AStarSolver().solve(grid, start, goal);
+        CHECK(bfs.size() == astar.size());
+        for (auto path : {&bfs, &astar}) {
+            REQUIRE_FALSE(path->empty());
+            CHECK(path->front() == start);
+            CHECK(path->back() == goal);
+            for (std::size_t i = 1; i < path->size(); ++i)
+                CHECK(grid.hasPassage((*path)[i-1], (*path)[i]));
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
-// Дополнения по ревью: Т-02 на карте из плана и Т-03 на сгенерированных лабиринтах.
+// Расширенные проверки Т-03: больше размеров и seed, произвольные пары клеток,
+// кратчайший путь A* на лабиринтах с циклами.
 // ---------------------------------------------------------------------------
 
 namespace {
@@ -53,26 +84,6 @@ bool isValidRoute(const Maze& maze, const Path& path, Cell start, Cell goal) {
 
 }  // namespace
 
-TEST_CASE("T-02: on a 3x2 map with a cycle both solvers pick the shorter of two routes") {
-    // Карта НАМЕРЕННО нарушает ФТ-02: в ней цикл. На сгенерированном лабиринте
-    // путь между клетками единственный, и выбор кратчайшего иначе не проверить.
-    //   S . F      короткий путь: (0,0) -> (1,0) -> (2,0), 2 шага
-    //   . . .      длинный путь:  (0,0) -> (0,1) -> (1,1) -> (2,1) -> (2,0), 4 шага
-    Maze maze(3, 2);
-    maze.openPassage({0, 0}, {1, 0});
-    maze.openPassage({1, 0}, {2, 0});
-    maze.openPassage({0, 0}, {0, 1});
-    maze.openPassage({0, 1}, {1, 1});
-    maze.openPassage({1, 1}, {2, 1});
-    maze.openPassage({2, 1}, {2, 0});
-
-    const Path shortest{{0, 0}, {1, 0}, {2, 0}};
-    BfsSolver bfs;
-    AStarSolver astar;
-    CHECK(bfs.solve(maze, {0, 0}, {2, 0}) == shortest);
-    CHECK(astar.solve(maze, {0, 0}, {2, 0}) == shortest);
-}
-
 TEST_CASE("Solvers: on a fully open field the path length equals the Manhattan distance") {
     // Без стен кратчайший путь = |dx| + |dy|. Проверяет, что A* не останавливается раньше времени.
     Maze maze(5, 5);
@@ -91,7 +102,7 @@ TEST_CASE("Solvers: on a fully open field the path length equals the Manhattan d
     CHECK(isValidRoute(maze, b, {0, 0}, {4, 4}));
 }
 
-TEST_CASE("T-03: every generator-solver pair finds a valid route on generated mazes") {
+TEST_CASE("T-03 extended: every generator-solver pair finds the same valid route") {
     // Пары генератор–решатель. Когда появится KruskalTree (Участник 3),
     // добавить его в generators — тогда будут проверены все четыре пары.
     DfsTree dfs;
@@ -124,7 +135,7 @@ TEST_CASE("T-03: every generator-solver pair finds a valid route on generated ma
     }
 }
 
-TEST_CASE("T-03: solvers agree between arbitrary cells, not only the corners") {
+TEST_CASE("T-03 extended: solvers agree between arbitrary cells, not only the corners") {
     // Старт и финиш в ISolver — параметры: тесты и метрики ищут пути между любыми клетками.
     DfsTree dfs;
     const Maze maze = MazeGenerator(dfs).generate(15, 11, 2024);
@@ -141,7 +152,7 @@ TEST_CASE("T-03: solvers agree between arbitrary cells, not only the corners") {
     }
 }
 
-TEST_CASE("T-03: A* finds a shortest path on mazes with cycles (BFS is the reference)") {
+TEST_CASE("T-03 extended: A* finds a shortest path on mazes with cycles (BFS is the reference)") {
     // В дереве путь единственный, поэтому ошибку A* (например, недопустимую эвристику)
     // там не видно. Пробиваем в лабиринте лишние стены, чтобы появились циклы,
     // и сравниваем длину пути A* с BFS, который всегда даёт кратчайший.
