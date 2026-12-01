@@ -1,0 +1,33 @@
+# Каталоги сборки CMake
+build/
+build-*/
+out/
+cmake-build-*/
+dist/
+
+# Файлы, которые CMake создаёт при сборке прямо в исходниках
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+CTestTestfile.cmake
+Testing/
+
+# Результаты компиляции
+*.o
+*.obj
+*.exe
+*.lib
+*.a
+*.pdb
+*.ilk
+
+# Настройки редакторов и IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Системный мусор
+.DS_Store
+Thumbs.db
