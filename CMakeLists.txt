@@ -54,7 +54,9 @@ add_library(maze_core STATIC
     # Участник 2 — поиск кратчайшего пути (BFS и A*)
     src/bfs_solver.cpp
     src/astar_solver.cpp
-    # Участник 3: src/kruskal_tree.cpp, src/metrics.cpp
+    # Участник 3 — Краскал и ФТ-06
+    src/kruskal_tree.cpp
+    src/metrics.cpp
 )
 target_include_directories(maze_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(maze_core PRIVATE ${MAZE_WARNINGS})
@@ -64,6 +66,7 @@ target_compile_options(maze_core PRIVATE ${MAZE_WARNINGS})
 # ---------------------------------------------------------------------------
 add_executable(maze
     app/main.cpp
+    app/demo.cpp
 )
 target_link_libraries(maze PRIVATE maze_core)
 target_compile_options(maze PRIVATE ${MAZE_WARNINGS})
@@ -82,7 +85,9 @@ add_executable(maze_tests
     tests/test_dfs.cpp
     # Участник 2 — тесты решателей BFS и A*
     tests/test_solvers.cpp
-    # Т-01…Т-07 и тесты метрик добавлять сюда
+    # Участник 3 — тесты Краскала и метрик
+    tests/test_kruskal.cpp
+    tests/test_metrics.cpp
 )
 target_link_libraries(maze_tests PRIVATE maze_core)
 # SYSTEM: предупреждения внутри doctest.h не показываем.
@@ -94,7 +99,7 @@ add_test(NAME maze_tests COMMAND maze_tests)
 # Правила установки (install) и упаковку добавим на финальном этапе.
 
 # Участник 2 — интеграционные проверки консольного приложения
-foreach(case IN ITEMS replay invalid)
+foreach(case IN ITEMS replay invalid metrics demo)
     add_test(NAME cli_${case} COMMAND "${CMAKE_COMMAND}"
         "-DMAZE=$<TARGET_FILE:maze>" "-DCASE=${case}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.cmake")
 endforeach()
