@@ -1,6 +1,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <optional>
@@ -13,13 +14,18 @@
 #include "maze/astar_solver.h"
 #include "maze/bfs_solver.h"
 #include "maze/dfs_tree.h"
+#include "maze/kruskal_tree.h"
 #include "maze/maze_generator.h"
+#include "maze/metrics.h"
 #include "maze/version.h"
+#include "demo.h"
 
 namespace {
 struct Options {
     int width = 10;
     int height = 8;
+    bool demo = false;
+    std::string generator = "dfs";
     std::string solver = "bfs";
     std::optional<std::uint32_t> seed;
 };
@@ -40,6 +46,10 @@ Options parse(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         std::string key = argv[i];
         if (!seen.insert(key).second) throw std::invalid_argument(key + ": repeated option");
+        if (key == "--demo") {
+            options.demo = true;
+            continue;
+        }
         if (i + 1 == argc || std::string(argv[i + 1]).rfind("--", 0) == 0)
             throw std::invalid_argument(key + ": missing value");
         std::string value = argv[++i];
@@ -52,8 +62,8 @@ Options parse(int argc, char** argv) {
             if (value != "bfs" && value != "astar") throw std::invalid_argument(key + ": expected bfs or astar");
             options.solver = value;
         } else if (key == "--generator") {
-            if (value == "kruskal") throw std::invalid_argument(key + ": kruskal unavailable in this build");
-            if (value != "dfs") throw std::invalid_argument(key + ": expected dfs");
+            if (value != "dfs" && value != "kruskal") throw std::invalid_argument(key + ": expected dfs or kruskal");
+            options.generator = value;
         } else if (key == "--min-complexity") {
             std::istringstream input(value);
             double threshold;
@@ -68,7 +78,7 @@ Options parse(int argc, char** argv) {
     return options;
 }
 
-void render(const maze::Maze& grid, const maze::Path& path) {
+void render(const maze::Maze& grid, const maze::Path& path, bool demo) {
     const auto columns = 2 * static_cast<std::size_t>(grid.width()) + 1;
     std::vector<std::string> rows(2 * static_cast<std::size_t>(grid.height()) + 1, std::string(columns, '#'));
     for (int i = 0; i < grid.cellCount(); ++i) {
@@ -87,7 +97,11 @@ void render(const maze::Maze& grid, const maze::Path& path) {
     }
     rows[2ULL * previous.y + 1][2ULL * previous.x + 1] = 'F';
     rows[1][1] = 'S';
-    for (const auto& row : rows) std::cout << row << '\n';
+    if (demo) {
+        printDemoMap(rows);
+    } else {
+        for (const auto& row : rows) std::cout << row << '\n';
+    }
 }
 }
 
@@ -98,22 +112,32 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (argc == 2 && std::string(argv[1]) == "--help") {
-            std::cout << "maze [--width W] [--height H] [--generator dfs] [--solver bfs|astar] "
-                         "[--seed UINT32] [--min-complexity 0]\n";
+            std::cout << "maze [--width W] [--height H] [--generator dfs|kruskal] [--solver bfs|astar] "
+                         "[--seed UINT32] [--min-complexity 0] [--demo]\n";
             return 0;
         }
         auto options = parse(argc, argv);
         const auto seed = options.seed ? *options.seed : std::random_device{}();
-        maze::DfsTree tree;
+        maze::DfsTree dfs;
+        maze::KruskalTree kruskal;
+        const maze::ISpanningTree& tree =
+            options.generator == "dfs" ? static_cast<const maze::ISpanningTree&>(dfs) : kruskal;
         auto grid = maze::MazeGenerator(tree).generate(options.width, options.height, seed);
         maze::BfsSolver bfs;
         maze::AStarSolver astar;
         const maze::ISolver& solver = options.solver == "bfs" ? static_cast<const maze::ISolver&>(bfs) : astar;
-        auto path = solver.solve(grid, {0, 0}, {grid.width() - 1, grid.height() - 1});
+        const maze::Cell start{0, 0};
+        const maze::Cell goal{grid.width() - 1, grid.height() - 1};
+        auto path = solver.solve(grid, start, goal);
         if (path.empty()) throw std::logic_error("Generated maze has no solution");
-        render(grid, path);
-        std::cout << "seed: " << seed << "\nlength: " << path.size() - 1
-                  << "\ngenerator: dfs\nsolver: " << options.solver << '\n';
+        const auto metrics = maze::analyze(grid, start, goal);
+        render(grid, path, options.demo);
+        std::cout << "seed: " << seed << "\nlength: " << metrics.length
+                  << "\ngenerator: " << options.generator << "\nsolver: " << options.solver
+                  << "\ndead_ends: " << metrics.deadEnds << "\nbranches: " << metrics.branches
+                  << std::fixed << std::setprecision(3)
+                  << "\noff_path: " << metrics.offPathFraction
+                  << "\ncomplexity: " << metrics.complexity << '\n';
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         return 1;

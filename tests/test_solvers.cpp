@@ -2,6 +2,7 @@
 #include "maze/astar_solver.h"
 #include "maze/bfs_solver.h"
 #include "maze/dfs_tree.h"
+#include "maze/kruskal_tree.h"
 #include "maze/maze_generator.h"
 #include "maze/random.h"
 #include <cstdint>
@@ -103,10 +104,9 @@ TEST_CASE("Solvers: on a fully open field the path length equals the Manhattan d
 }
 
 TEST_CASE("T-03 extended: every generator-solver pair finds the same valid route") {
-    // Пары генератор–решатель. Когда появится KruskalTree (Участник 3),
-    // добавить его в generators — тогда будут проверены все четыре пары.
     DfsTree dfs;
-    const ISpanningTree* generators[] = {&dfs};
+    KruskalTree kruskal;
+    const ISpanningTree* generators[] = {&dfs, &kruskal};
     BfsSolver bfs;
     AStarSolver astar;
 

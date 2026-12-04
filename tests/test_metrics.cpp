@@ -1,0 +1,76 @@
+#include "doctest.h"
+
+#include <cstddef>
+#include <stdexcept>
+#include <vector>
+
+#include "maze/metrics.h"
+
+using maze::Maze;
+using maze::Path;
+using maze::analyze;
+
+TEST_CASE("T-07 metrics: a snake has zero complexity") {
+    Maze grid(3, 3);
+    const Path corridor{{0, 0}, {1, 0}, {2, 0}, {2, 1}, {1, 1},
+                        {0, 1}, {0, 2}, {1, 2}, {2, 2}};
+    for (std::size_t i = 1; i < corridor.size(); ++i) {
+        grid.openPassage(corridor[i - 1], corridor[i]);
+    }
+    REQUIRE(grid.isSpanningTree());
+
+    const auto metrics = analyze(grid, {0, 0}, {2, 2});
+    CHECK(metrics.deadEnds == 0);
+    CHECK(metrics.branches == 0);
+    CHECK(metrics.length == 8);
+    CHECK(metrics.offPathFraction == 0);
+    CHECK(metrics.complexity == 0);
+    CHECK(metrics.levelWidths == std::vector<int>(9, 1));
+}
+
+TEST_CASE("T-07 metrics: a hand-built tree has two branches and two counted dead ends") {
+    Maze grid(3, 3);
+    grid.openPassage({0, 0}, {0, 1});
+    grid.openPassage({0, 1}, {0, 2});
+    grid.openPassage({0, 2}, {1, 2});
+    grid.openPassage({1, 2}, {2, 2});
+    grid.openPassage({0, 1}, {1, 1});
+    grid.openPassage({1, 1}, {2, 1});
+    grid.openPassage({1, 1}, {1, 0});
+    grid.openPassage({1, 0}, {2, 0});
+    REQUIRE(grid.isSpanningTree());
+
+    const auto metrics = analyze(grid, {0, 0}, {2, 2});
+    CHECK(metrics.deadEnds == 2);
+    CHECK(metrics.branches == 2);
+    CHECK(metrics.length == 4);
+    CHECK(metrics.offPathFraction == doctest::Approx(4.0 / 9));
+    CHECK(metrics.complexity == doctest::Approx(4.0 / 9));
+    const std::vector<int> widths{1, 1, 2, 3, 2};
+    CHECK(metrics.levelWidths == widths);
+
+    // Старт и финиш могут быть внутренними клетками, а развилки считаются и в них.
+    const auto fromBranches = analyze(grid, {0, 1}, {1, 1});
+    CHECK(fromBranches.deadEnds == 4);
+    CHECK(fromBranches.branches == 2);
+    CHECK(fromBranches.length == 1);
+    CHECK(fromBranches.offPathFraction == doctest::Approx(7.0 / 9));
+    CHECK(fromBranches.complexity == doctest::Approx(6.0 / 9));
+}
+
+TEST_CASE("T-07 metrics: a single cell") {
+    const auto metrics = analyze(Maze(1, 1), {0, 0}, {0, 0});
+    CHECK(metrics.deadEnds == 0);
+    CHECK(metrics.branches == 0);
+    CHECK(metrics.length == 0);
+    CHECK(metrics.offPathFraction == 0);
+    CHECK(metrics.complexity == 0);
+    CHECK(metrics.levelWidths == std::vector<int>{1});
+}
+
+TEST_CASE("Metrics reject endpoints outside the grid or without a connecting path") {
+    const Maze grid(2, 1);
+    CHECK_THROWS_AS(analyze(grid, {-1, 0}, {0, 0}), std::invalid_argument);
+    CHECK_THROWS_AS(analyze(grid, {0, 0}, {2, 0}), std::invalid_argument);
+    CHECK_THROWS_AS(analyze(grid, {0, 0}, {1, 0}), std::invalid_argument);
+}
