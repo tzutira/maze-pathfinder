@@ -1,14 +1,26 @@
 #include "doctest.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <vector>
 
+#include "maze/dfs_tree.h"
+#include "maze/kruskal_tree.h"
+#include "maze/maze_generator.h"
 #include "maze/metrics.h"
 
 using maze::Maze;
 using maze::Path;
 using maze::analyze;
+
+namespace {
+
+// Порог для серии замеров 20 × 20 из ФТ-06.
+constexpr double measuredThreshold = 0.15;
+
+}  // namespace
 
 TEST_CASE("T-07 metrics: a snake has zero complexity") {
     Maze grid(3, 3);
@@ -25,6 +37,7 @@ TEST_CASE("T-07 metrics: a snake has zero complexity") {
     CHECK(metrics.length == 8);
     CHECK(metrics.offPathFraction == 0);
     CHECK(metrics.complexity == 0);
+    CHECK(metrics.complexity < measuredThreshold);
     CHECK(metrics.levelWidths == std::vector<int>(9, 1));
 }
 
@@ -73,4 +86,41 @@ TEST_CASE("Metrics reject endpoints outside the grid or without a connecting pat
     CHECK_THROWS_AS(analyze(grid, {-1, 0}, {0, 0}), std::invalid_argument);
     CHECK_THROWS_AS(analyze(grid, {0, 0}, {2, 0}), std::invalid_argument);
     CHECK_THROWS_AS(analyze(grid, {0, 0}, {1, 0}), std::invalid_argument);
+}
+
+TEST_CASE("T-07 generated: both generators meet the measured complexity threshold") {
+    constexpr int side = 20;
+    constexpr int cellCount = side * side;
+    constexpr std::uint32_t seedCount = 100;
+    const maze::DfsTree dfs;
+    const maze::KruskalTree kruskal;
+    const maze::ISpanningTree* generators[] = {&dfs, &kruskal};
+
+    for (const auto* tree : generators) {
+        const auto name = tree->name();
+        const maze::MazeGenerator generator(*tree);
+        int deadEnds = 0;
+        int branches = 0;
+        int length = 0;
+        double minComplexity = 1;
+        double maxComplexity = 0;
+        for (std::uint32_t seed = 0; seed < seedCount; ++seed) {
+            CAPTURE(name);
+            CAPTURE(seed);
+            const auto grid = generator.generate(side, side, seed);
+            const auto metrics = analyze(grid, {0, 0}, {side - 1, side - 1});
+            CHECK(metrics.complexity >= measuredThreshold);
+            deadEnds += metrics.deadEnds;
+            branches += metrics.branches;
+            length += metrics.length;
+            minComplexity = std::min(minComplexity, metrics.complexity);
+            maxComplexity = std::max(maxComplexity, metrics.complexity);
+        }
+        const double runs = seedCount;
+        MESSAGE(name, " (", seedCount, " seeds): D=", deadEnds / runs,
+                ", B=", branches / runs, ", L=", length / runs,
+                ", P=", (cellCount - 1 - length / runs) / cellCount,
+                ", S=", (deadEnds + branches) / (runs * cellCount),
+                ", S range=[", minComplexity, ", ", maxComplexity, "]");
+    }
 }
