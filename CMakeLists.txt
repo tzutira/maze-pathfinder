@@ -51,6 +51,7 @@ add_library(maze_core STATIC
     src/maze.cpp
     src/maze_generator.cpp
     src/dfs_tree.cpp
+    src/min_complexity.cpp
     # Участник 2 — поиск кратчайшего пути (BFS и A*)
     src/bfs_solver.cpp
     src/astar_solver.cpp
@@ -83,6 +84,7 @@ add_executable(maze_tests
     tests/test_maze.cpp
     tests/test_generator.cpp
     tests/test_dfs.cpp
+    tests/test_min_complexity.cpp
     # Участник 2 — тесты решателей BFS и A*
     tests/test_solvers.cpp
     # Участник 3 — тесты Краскала и метрик
