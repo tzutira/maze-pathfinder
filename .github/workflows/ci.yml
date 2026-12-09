@@ -1,0 +1,80 @@
+# Автоматическая проверка каждого push и Pull Request:
+# сборка, тесты, архив dist и запуск программы из архива.
+# Windows-задача заодно проверяет, что maze.exe не требует Visual C++ Redistributable,
+# то есть запустится на чистой Windows (раздел 4 спецификации).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows x64 (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package (dist zip)
+        run: cpack --config build/CPackConfig.cmake -C Release
+
+      - name: Set up MSVC tools (dumpbin)
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Check that maze.exe needs no Visual C++ Redistributable
+        shell: pwsh
+        run: |
+          $deps = dumpbin /dependents build\Release\maze.exe | Out-String
+          Write-Output $deps
+          if ($deps -match '(?i)(vcruntime|msvcp)\d*\.dll') {
+            Write-Error "maze.exe depends on the Visual C++ runtime DLL: it will not start on a clean Windows"
+            exit 1
+          }
+
+      - name: Run from the unpacked archive
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist\maze-*-win64.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP\clean"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\clean" -Recurse -Filter maze.exe | Select-Object -First 1
+          & $exe.FullName --version
+          & $exe.FullName --width 12 --height 6 --generator kruskal --solver astar --seed 42
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maze-win64
+          path: dist/*.zip
+
+  linux:
+    name: Linux (GCC, warnings as errors)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package and run from the archive
+        run: |
+          cpack --config build/CPackConfig.cmake
+          mkdir -p "$RUNNER_TEMP/clean"
+          unzip -q dist/maze-*.zip -d "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP"/clean/maze-*/maze --width 12 --height 6 --seed 42
