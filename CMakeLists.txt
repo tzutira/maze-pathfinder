@@ -98,7 +98,34 @@ target_compile_options(maze_tests PRIVATE ${MAZE_WARNINGS})
 
 add_test(NAME maze_tests COMMAND maze_tests)
 
-# Правила установки (install) и упаковку добавим на финальном этапе.
+# ---------------------------------------------------------------------------
+# Установка и архив dist
+#   cmake --install build --config Release --prefix <папка>   — программа в папку
+#   cpack --config build/CPackConfig.cmake -C Release          — dist/maze-<версия>-<платформа>.zip
+# В архиве: maze(.exe) и README.md. Среда MSVC статическая (/MT, см. выше),
+# поэтому на чистой Windows не нужен Visual C++ Redistributable.
+# ---------------------------------------------------------------------------
+install(TARGETS maze RUNTIME DESTINATION .)
+install(FILES README.md DESTINATION .)
+
+if(WIN32)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set(MAZE_PLATFORM win64)
+    else()
+        set(MAZE_PLATFORM win32)
+    endif()
+else()
+    string(TOLOWER "${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}" MAZE_PLATFORM)
+endif()
+
+set(CPACK_GENERATOR ZIP)
+set(CPACK_PACKAGE_NAME maze)
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
+set(CPACK_PACKAGE_FILE_NAME "maze-${PROJECT_VERSION}-${MAZE_PLATFORM}")
+set(CPACK_PACKAGE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/dist")
+set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
+include(CPack)
 
 # Участник 2 — интеграционные проверки консольного приложения
 foreach(case IN ITEMS replay invalid metrics demo)
