@@ -104,7 +104,7 @@ classDiagram
 
     App --> MazeGenerator : создаёт по --generator
     App --> ISolver : вызывает по --solver
-    App ..> Metrics : «use»
+    App ..> MinComplexity : «use»
     MazeGenerator o-- ISpanningTree : tree_
     ISpanningTree <|-- DfsTree
     ISpanningTree <|-- KruskalTree
@@ -127,7 +127,7 @@ classDiagram
 | MazeGenerator ◇— ISpanningTree | Агрегация | Генератор хранит ссылку на стратегию, но не владеет ею: стратегия создаётся отдельно и живёт дольше генератора |
 | KruskalTree ◆— DisjointSets | Композиция | Система непересекающихся множеств создаётся внутри алгоритма Краскала и уничтожается вместе с ним; вне его она не существует |
 | App → MazeGenerator, App → ISolver | Ассоциация | Приложение по параметрам `--generator` и `--solver` выбирает стратегию и решатель и вызывает их |
-| App, MinComplexity ⇢ Metrics; MazeGenerator ⇢ Maze, Random | Зависимость | Класс вызывает или создаёт другой на время операции, но не хранит его |
+| App ⇢ MinComplexity ⇢ Metrics; MazeGenerator ⇢ Maze, Random | Зависимость | Класс вызывает или создаёт другой на время операции, но не хранит его |
 
 ## Структура кода по файлам
 
