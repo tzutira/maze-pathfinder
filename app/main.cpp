@@ -16,7 +16,7 @@
 #include "maze/dfs_tree.h"
 #include "maze/kruskal_tree.h"
 #include "maze/maze_generator.h"
-#include "maze/metrics.h"
+#include "maze/min_complexity.h"
 #include "maze/version.h"
 #include "demo.h"
 
@@ -24,6 +24,7 @@ namespace {
 struct Options {
     int width = 10;
     int height = 8;
+    double minComplexity = 0;
     bool demo = false;
     std::string generator = "dfs";
     std::string solver = "bfs";
@@ -70,7 +71,7 @@ Options parse(int argc, char** argv) {
             if (!(input >> std::noskipws >> threshold) || !input.eof() || !std::isfinite(threshold)
                 || threshold < 0 || threshold > 1)
                 throw std::invalid_argument(key + ": expected a number in [0,1]");
-            if (threshold > 0) throw std::invalid_argument(key + ": threshold generation unavailable in this build");
+            options.minComplexity = threshold;
         } else throw std::invalid_argument(key + ": unknown option");
     }
     if (options.width > std::numeric_limits<int>::max() / options.height)
@@ -113,16 +114,21 @@ int main(int argc, char** argv) {
         }
         if (argc == 2 && std::string(argv[1]) == "--help") {
             std::cout << "maze [--width W] [--height H] [--generator dfs|kruskal] [--solver bfs|astar] "
-                         "[--seed UINT32] [--min-complexity 0] [--demo]\n";
+                         "[--seed UINT32] [--min-complexity S] [--demo]\n"
+                         "Defaults: 10 x 8, dfs, bfs, random seed. S is in [0,1].\n"
+                         "Try up to 1000 seeds and print the first matching seed.\n"
+                         "Use --demo for a color route. S = start, F = finish, * = route.\n";
             return 0;
         }
         auto options = parse(argc, argv);
-        const auto seed = options.seed ? *options.seed : std::random_device{}();
+        const auto initialSeed = options.seed ? *options.seed : std::random_device{}();
         maze::DfsTree dfs;
         maze::KruskalTree kruskal;
         const maze::ISpanningTree& tree =
             options.generator == "dfs" ? static_cast<const maze::ISpanningTree&>(dfs) : kruskal;
-        auto grid = maze::MazeGenerator(tree).generate(options.width, options.height, seed);
+        const auto result = maze::generateWithMinComplexity(
+            maze::MazeGenerator(tree), options.width, options.height, initialSeed, options.minComplexity);
+        const auto& grid = result.maze;
         maze::BfsSolver bfs;
         maze::AStarSolver astar;
         const maze::ISolver& solver = options.solver == "bfs" ? static_cast<const maze::ISolver&>(bfs) : astar;
@@ -130,9 +136,9 @@ int main(int argc, char** argv) {
         const maze::Cell goal{grid.width() - 1, grid.height() - 1};
         auto path = solver.solve(grid, start, goal);
         if (path.empty()) throw std::logic_error("Generated maze has no solution");
-        const auto metrics = maze::analyze(grid, start, goal);
+        const auto& metrics = result.metrics;
         render(grid, path, options.demo);
-        std::cout << "seed: " << seed << "\nlength: " << metrics.length
+        std::cout << "seed: " << result.seed << "\nlength: " << metrics.length
                   << "\ngenerator: " << options.generator << "\nsolver: " << options.solver
                   << "\ndead_ends: " << metrics.deadEnds << "\nbranches: " << metrics.branches
                   << std::fixed << std::setprecision(3)

@@ -70,6 +70,9 @@ add_executable(maze
     app/demo.cpp
 )
 target_link_libraries(maze PRIVATE maze_core)
+if(MINGW)
+    target_link_options(maze PRIVATE -static)
+endif()
 target_compile_options(maze PRIVATE ${MAZE_WARNINGS})
 
 # ---------------------------------------------------------------------------
@@ -102,11 +105,15 @@ add_test(NAME maze_tests COMMAND maze_tests)
 # Установка и архив dist
 #   cmake --install build --config Release --prefix <папка>   — программа в папку
 #   cpack --config build/CPackConfig.cmake -C Release          — dist/maze-<версия>-<платформа>.zip
-# В архиве: maze(.exe) и README.md. Среда MSVC статическая (/MT, см. выше),
+# В архиве программа, инструкция и спецификация. Среда MSVC статическая (/MT, см. выше),
 # поэтому на чистой Windows не нужен Visual C++ Redistributable.
 # ---------------------------------------------------------------------------
 install(TARGETS maze RUNTIME DESTINATION .)
-install(FILES README.md DESTINATION .)
+install(FILES README.md CONTRIBUTING.md DESTINATION .)
+install(DIRECTORY docs DESTINATION .)
+if(WIN32)
+    install(FILES app/demo.cmd DESTINATION .)
+endif()
 
 if(WIN32)
     if(CMAKE_SIZEOF_VOID_P EQUAL 8)
@@ -128,7 +135,7 @@ set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
 include(CPack)
 
 # Участник 2 — интеграционные проверки консольного приложения
-foreach(case IN ITEMS replay invalid metrics demo)
+foreach(case IN ITEMS replay invalid metrics demo threshold)
     add_test(NAME cli_${case} COMMAND "${CMAKE_COMMAND}"
         "-DMAZE=$<TARGET_FILE:maze>" "-DCASE=${case}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.cmake")
 endforeach()
